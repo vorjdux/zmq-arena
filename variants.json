@@ -66,6 +66,80 @@
       "concurrency": "async"
     },
     {
+      "key": "r0z",
+      "label": "r0z",
+      "note": "sync FFI to bundled libzmq 4.3.5",
+      "color": "#d97706",
+      "color_light": "#7a4a05",
+      "engine": "libzmq",
+      "family": "libzmq",
+      "language": "Rust",
+      "impl": "ffi",
+      "io": "epoll",
+      "threading": "native",
+      "dash": [
+        5,
+        2
+      ],
+      "concurrency": "sync"
+    },
+    {
+      "key": "r0z_tokio",
+      "label": "r0z (tokio)",
+      "note": "r0z-async on tokio, a tmq fork",
+      "color": "#ca8a04",
+      "color_light": "#6b4a02",
+      "engine": "libzmq",
+      "family": "libzmq",
+      "language": "Rust",
+      "impl": "ffi",
+      "io": "epoll",
+      "threading": "native",
+      "dash": [
+        3,
+        3
+      ],
+      "concurrency": "async"
+    },
+    {
+      "key": "r0z_async_io",
+      "label": "r0z (async-io)",
+      "note": "r0z-async on async-io",
+      "color": "#eab308",
+      "color_light": "#7d5f04",
+      "engine": "libzmq",
+      "family": "libzmq",
+      "language": "Rust",
+      "impl": "ffi",
+      "io": "epoll",
+      "threading": "native",
+      "dash": [
+        4,
+        2,
+        1,
+        2
+      ],
+      "concurrency": "async"
+    },
+    {
+      "key": "r0z_compio",
+      "label": "r0z (compio)",
+      "note": "r0z-async on compio",
+      "color": "#a16207",
+      "color_light": "#5c3a03",
+      "engine": "libzmq",
+      "family": "libzmq",
+      "language": "Rust",
+      "impl": "ffi",
+      "io": "epoll",
+      "threading": "native",
+      "dash": [
+        1,
+        2
+      ],
+      "concurrency": "async"
+    },
+    {
       "key": "zeromq_rs",
       "label": "zmq.rs",
       "note": "tokio",
@@ -327,7 +401,7 @@
     {
       "key": "omq_cr",
       "label": "omq.cr (Crystal)",
-      "note": "pure Crystal, release build; the omq project's Crystal implementation",
+      "note": "pure Crystal, release build. Retired: the project abandoned omq.cr, so it is no longer in the matrix; kept only so archived runs that measured it still render",
       "color": "#fda4af",
       "color_light": "#86114a",
       "engine": "omq.cr",
@@ -342,7 +416,8 @@
         8,
         2
       ],
-      "concurrency": "async"
+      "concurrency": "async",
+      "retired": true
     },
     {
       "key": "netmq",
@@ -394,7 +469,7 @@
     }
   ],
   "_dash_note": "Line dash pattern, as an ECharts lineStyle.type array; null is solid. Colour alone could not separate three runtimes of one engine: the shades within a family are deliberately close, which is what makes the family readable and the members hard to tell apart. Dash carries the runtime so hue can keep carrying the engine.",
-  "_stub_note": "Every entry here is produced by the matrix. Entries were once kept for retired engines so archived runs could still render a name, but no archive references them any more, and a registry that lists series nothing can emit is just a place for stale names to hide. Removing an engine means removing it here too.",
+  "_stub_note": "Every entry here is produced by the matrix, except entries marked retired. A retired entry stays only while an archive under docs/history/ still contains that series, so an old run renders a name rather than a raw grey key; a registry that lists series nothing emits and no archive holds is just a place for stale names to hide. Removing an engine means removing it from the matrix and marking it retired here, then deleting the entry once no archive references it.",
   "engines_light": {
     "libzmq": "#8e7203",
     "zmq.rs": "#1368f4",

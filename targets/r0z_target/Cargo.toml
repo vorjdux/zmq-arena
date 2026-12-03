@@ -1,0 +1,63 @@
+# Standalone project. NOT a member of the orchestrator workspace.
+# Build independently: `cd targets/r0z_target && cargo build --release`.
+# Owns its dependency closure, release profile, lockfile, and toolchain pin so
+# the engine is benchmarked exactly as it ships.
+# Empty [workspace] table makes this its own workspace root. Without it, Cargo
+# walks up, finds the orchestrator's root Cargo.toml, and refuses to build
+# because this package is not one of its members.
+[workspace]
+
+[package]
+name = "r0z-target"
+version = "0.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "zmq-arena target wrapper: r0z (maintained fork of rust-zmq and tmq, over a bundled libzmq)."
+
+[[bin]]
+name = "r0z-target"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive", "env"] }
+# r0z: the maintained fork of rust-zmq (`zmq`). Synchronous, follows the libzmq
+# C API closely. Like rust-zmq it does not link the system libzmq: r0z-sys
+# compiles libzmq from source through `zeromq-src` and links it statically, at
+# 4.3.5 for 0.3.1 (rust-zmq / tmq carry 4.3.4), so libzmq3-dev on the host does
+# not change what this binary runs. Default features kept (CURVE via a bundled
+# libsodium) so it is measured as `cargo add r0z` ships it.
+# Verified latest on crates.io: 0.3.1.
+r0z = "0.3.1"
+# r0z-async: the maintained fork of tmq, over r0z. It ships three runtime
+# adapters (Tokio, async-io, compio), each its own measured variant. All three
+# are compiled in and the adapter is chosen per socket with `with_runtime::<R>()`
+# (static dispatch), so this is a run-time `--variant` choice, not one binary
+# per runtime: no adapter is on the path of another's sockets.
+r0z-async = { version = "0.3.1", features = ["tokio", "async-io", "compio"] }
+futures = "0.3"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "time", "macros"] }
+async-io = "2.6"
+# Same feature set r0z-async enables (runtime + io-uring + polling drivers).
+compio = { version = "0.19.2", default-features = false, features = ["runtime", "io-uring", "polling"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# Strict lints, matching the control plane's policy in the root Cargo.toml. A
+# target is measured code: a subtle mistake here shows up as a benchmark number
+# rather than a crash, so it gets the same scrutiny as the harness. The allows
+# are the same justified set (numeric conversions between counters, byte sizes
+# and f64; benchmark vocabulary that is genuinely repetitive).
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+nursery = { level = "warn", priority = -1 }
+cast_precision_loss = "allow"
+cast_possible_truncation = "allow"
+cast_possible_wrap = "allow"
+cast_sign_loss = "allow"
+similar_names = "allow"

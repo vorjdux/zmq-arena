@@ -15,13 +15,15 @@ to multiplex many peers on a bound socket should not be scored on fan-out.
 A variant is an engine plus a runtime, and every runtime an engine ships gets
 its own variant: monocoque builds on compio/tokio/smol, zmq.rs on
 tokio/async-std/async-dispatcher, omq runs current-thread, multi-thread and its
-synchronous blocking API. Benchmarking only some of an engine's runtimes would
-mean picking which of its configurations is allowed to represent it.
+synchronous blocking API, r0z its sync API and async on tokio/async-io/compio.
+Benchmarking only some of an engine's runtimes would mean picking which of its
+configurations is allowed to represent it.
 
 The tiers split by PATTERN, never by library. Every implementation runs every
 cell in both tiers that it is capable of running, and the only thing that ever
-excludes one is a documented inability to serve that pattern (zmq.rs cannot
-multiplex several peers on a bound PUSH/PULL, so it has no fan-out or fan-in).
+excludes one is a documented inability to serve that pattern (celerity has no
+PUSH/PULL at all, so it runs no pipeline kinds; zmq.rs lacked fan-out and fan-in
+until 0.7.0 let a bound PUSH/PULL multiplex several peers).
 A tier whose membership is a list of favoured names would not be a benchmark,
 it would be an advertisement, and the ranking maths would quietly reward the
 libraries that were let into the extra cells.
@@ -205,17 +207,6 @@ TARGETS = [
         "kinds": ALL_FIVE,
     },
     {
-        # Pure Crystal: omq.cr speaks ZMTP itself, no libzmq and no FFI. Crystal
-        # compiles to a native binary, so unlike the Ruby and Python siblings
-        # there is no interpreter in the measured process.
-        "id": "omq_cr",
-        "rootfs": "targets/omq_cr_target/rootfs",
-        "binary": "/app/target",
-        "count_knobs": {"sndhwm": "1000", "rcvhwm": "1000"},
-        "mp_knobs": {},
-        "kinds": ALL_FIVE,
-    },
-    {
         # Pure C#: NetMQ implements ZMTP in managed code with no libzmq beneath
         # it, so it is an implementation rather than a language binding.
         "id": "netmq",
@@ -272,12 +263,52 @@ TARGETS = [
         "kinds": ALL_FIVE,
     },
     {
+        # r0z: a maintained fork of rust-zmq (sync r0z) and tmq (r0z-async), over
+        # a libzmq it builds from source (zeromq-src 4.3.5; rust-zmq and tmq carry
+        # 4.3.4). Every runtime r0z ships is its own variant, picked at run time:
+        # the sync API, then r0z-async on tokio, async-io and compio. Knobs as tmq.
+        "id": "r0z",
+        "rootfs": "targets/r0z_target/rootfs",
+        "binary": "/app/target",
+        "variant": "default",
+        "count_knobs": {},
+        "mp_knobs": {},
+        "kinds": ALL_FIVE,
+    },
+    {
+        "id": "r0z",
+        "rootfs": "targets/r0z_target/rootfs",
+        "binary": "/app/target",
+        "variant": "tokio",
+        "count_knobs": {},
+        "mp_knobs": {},
+        "kinds": ALL_FIVE,
+    },
+    {
+        "id": "r0z",
+        "rootfs": "targets/r0z_target/rootfs",
+        "binary": "/app/target",
+        "variant": "async_io",
+        "count_knobs": {},
+        "mp_knobs": {},
+        "kinds": ALL_FIVE,
+    },
+    {
+        "id": "r0z",
+        "rootfs": "targets/r0z_target/rootfs",
+        "binary": "/app/target",
+        "variant": "compio",
+        "count_knobs": {},
+        "mp_knobs": {},
+        "kinds": ALL_FIVE,
+    },
+    {
         "id": "zeromq_rs",
         "rootfs": "targets/zeromq_rs_target/rootfs",
         "binary": "/app/target",
         "count_knobs": {},
         "mp_knobs": {},
-        "kinds": ["throughput", "latency", "pubsub"],
+        "kinds": ALL_FIVE,
     },
     {
         # zmq.rs also picks its runtime by feature, so its other two shipped
@@ -288,7 +319,7 @@ TARGETS = [
         "variant": "async_std",
         "count_knobs": {},
         "mp_knobs": {},
-        "kinds": ["throughput", "latency", "pubsub"],
+        "kinds": ALL_FIVE,
     },
     {
         "id": "zeromq_rs",
@@ -297,7 +328,7 @@ TARGETS = [
         "variant": "async_dispatcher",
         "count_knobs": {},
         "mp_knobs": {},
-        "kinds": ["throughput", "latency", "pubsub"],
+        "kinds": ALL_FIVE,
     },
     {
         "id": "omq_tokio",
@@ -513,8 +544,7 @@ def main():
             f"(REQ/REP latency, 1-to-1 PUSH/PULL throughput, PUB/SUB at "
             f"{PUBSUB_PEERS} subscribers) -- these are the cross-library charts. "
             f"EXTENDED: ipc, fan-out and fan-in, for every implementation able to "
-            f"run them (zmq.rs has no fan-out or fan-in: its PUSH/PULL does not "
-            f"multiplex several peers on the bound side). "
+            f"run them (celerity has no PUSH/PULL, so no pipeline kinds). "
             f"{len(headline(sizes))} headline + {len(extended(sizes))} "
             f"extended = {len(entries)} cells. Count-based kinds shrink their message "
             f"count as the payload grows so cells stay within budget; duration-based "

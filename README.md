@@ -13,18 +13,19 @@ A benchmarking harness for ZMTP, the ZeroMQ wire protocol. It runs several
 implementations through the same isolated, instrumented conditions, so the
 comparison is about the implementations and not about the harness.
 
-Twenty-one series across eight families, in seven languages: C++, Rust,
-Python, Ruby, Crystal, C# and Java.
+Twenty-five series across nine families, in six languages: C++, Rust,
+Python, Ruby, C# and Java.
 
 Every runtime an engine ships is measured separately, because benchmarking a
 subset would mean choosing which of an engine's configurations may represent it.
 So zmq.rs appears three times, once per async runtime it supports, and the gap
 between those lines is the runtime rather than the protocol code. A binding is
-filed with the engine it binds, so libzmq, rust-zmq, tmq and pyzmq are one C++
-engine reached four ways and the distance between them is mostly language and
+filed with the engine it binds, so libzmq, rust-zmq, tmq, r0z and pyzmq are one
+C++ engine reached five ways and the distance between them is mostly language and
 wrapper overhead. Mostly, not entirely: rust-zmq vendors its own libzmq 4.3.4
 rather than linking the system one, and tmq inherits that, so those two sit on a
-slightly older engine than the C++ target and pyzmq. Each record carries the
+slightly older engine than the C++ target and pyzmq. r0z, a fork of both,
+builds libzmq 4.3.5 itself. Each record carries the
 engine version it ran, because a family is only a controlled comparison to the
 extent the versions actually match.
 
@@ -116,8 +117,8 @@ Every target is built inside a pinned image and then executed **outside** any
 container. Those are two separate decisions and both matter.
 
 **Building in an image** is what keeps the machine that produces the numbers
-from drifting. Fourteen implementations across seven languages means a C++
-compiler, a Rust toolchain, a Crystal compiler, a JDK, a .NET SDK, and Python
+from drifting. Fifteen implementations across six languages means a C++
+compiler, a Rust toolchain, a JDK, a .NET SDK, and Python
 and Ruby runtimes. Installing all of that on the bench host is how one library quietly
 gets a newer compiler than it had last month. Each target directory carries a
 `Dockerfile`, and `make build` builds it.
@@ -200,10 +201,9 @@ maintainable. The matrix splits by **pattern, never by library**:
 | extended | ipc, fan-out, fan-in | every implementation capable of it |
 
 The only thing that excludes a library is a documented inability to serve that
-pattern: zmq.rs has no fan-out or fan-in because its PUSH/PULL does not
-multiplex several peers on the bound side, so it runs 30 cells per variant
-where a fully capable one runs 42; celerity implements REQ/REP and PUB/SUB
-only, so it runs 18. A tier whose membership were a list of favoured names
+pattern: celerity implements REQ/REP and PUB/SUB only, so it runs 18 cells
+where a fully capable variant runs 42. zmq.rs ran 30 until 0.7.0, whose bound
+PUSH/PULL multiplexes several peers, gave it fan-out and fan-in. A tier whose membership were a list of favoured names
 would not be a benchmark, and the ranking maths would quietly reward whichever
 libraries had been let into the extra cells.
 
@@ -214,12 +214,12 @@ libraries had been let into the extra cells.
 | `libzmq_cpp_target` | libzmq | C++ | implementation | epoll, the reference |
 | `rust_zmq_target` | libzmq | Rust | binding | epoll, synchronous FFI |
 | `tmq_target` | libzmq | Rust | binding | epoll, Tokio over rust-zmq |
+| `r0z_target` | libzmq | Rust | binding | epoll, sync + async (tokio, async-io, compio), bundled libzmq 4.3.5 |
 | `pyzmq_target` | libzmq | Python | binding | epoll, Cython |
 | `zeromq_rs_target` | zmq.rs | Rust | implementation | epoll, three runtimes |
 | `omq_tokio_target` | omq | Rust | implementation | mio/epoll, three execution models |
 | `pyzmq_target` | omq | Python | binding | the same wrapper, `--variant pyomq` |
 | `omq_rb_target` | omq | Ruby | implementation | fibres, pure Ruby |
-| `omq_cr_target` | omq | Crystal | implementation | fibres, pure Crystal, static binary |
 | `monocoque_target` | monocoque | Rust | implementation | io_uring or epoll, three runtimes |
 | `rzmq_target` | rzmq | Rust | implementation | epoll or io_uring |
 | `celerity_target` | celerity | Rust | implementation | tokio; REQ/REP and PUB/SUB only |

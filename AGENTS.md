@@ -48,7 +48,8 @@ benchmarks the resolver's choices rather than what each library ships.
 
 **Every runtime an engine ships is its own variant.** monocoque builds on
 compio/tokio/smol, zmq.rs on tokio/async-std/async-dispatcher, omq runs
-current-thread, multi-thread and its synchronous blocking API. If an engine adds
+current-thread, multi-thread and its synchronous blocking API, r0z its sync API
+and async on tokio/async-io/compio. If an engine adds
 a runtime, add the variant; never benchmark a subset, because choosing which of
 an engine's configurations may represent it decides the result before any
 measurement happens. Engines that pick the runtime at compile time are built once

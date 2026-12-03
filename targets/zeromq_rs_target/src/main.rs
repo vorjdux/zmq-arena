@@ -1,6 +1,6 @@
 //! zmq-arena target wrapper: zmq.rs (the `zeromq` crate, pure-Rust `ZeroMQ` on Tokio).
 //!
-//! All five kinds over the trait-based `zeromq` 0.6 API. The crate's sockets take
+//! All five kinds over the trait-based `zeromq` 0.7 API. The crate's sockets take
 //! a full endpoint string ("tcp://host:port", "<ipc:///path>") and manage peer
 //! accept/connect internally, so one bind fair-queues (PULL) or load-balances
 //! (PUSH) across N connected peers; there is no manual accept loop as in the
@@ -10,15 +10,16 @@
 //!   throughput  PULL(sub) binds,  PUSH(pub) connects
 //!   latency     REP(sub) binds,   REQ(pub) connects
 //!   pubsub      PUB(pub) binds,   SUB(sub) connect    (--bind on pub)
+//!   fanout      PUSH(pub) binds,  PULL(sub) connect   (--bind on pub)
+//!   fanin       PULL(sub) binds,  PUSH(pub) connect   (--bind on sub)
 //!
-//! Fan-out and fan-in are not supported on this engine. zmq.rs 0.6 only carries
-//! the bound PULL / connecting PUSH direction and one-to-many PUB/SUB; a bound
-//! PUSH does not round-robin to connecting PULL peers, and a bound PULL does not
-//! fair-queue across more than one connected PUSH. Both were verified to hang
-//! against this harness's fan-out (1 PUSH : N PULL) and fan-in (N PUSH : 1 PULL)
-//! topology, so the wrapper rejects those kinds up front rather than block until
-//! the orchestrator's budget kills it. Fabricating a number from a degraded path
-//! would be worse than a recorded skip.
+//! Fan-out and fan-in were rejected up front under 0.6, where a bound PUSH did
+//! not round-robin to connecting PULL peers and a bound PULL did not fair-queue
+//! across several connecting PUSH peers (both hung against this topology). 0.7
+//! reworked the send path around bounded per-peer writer queues; a standalone
+//! probe against 0.7.0 (one bound PUSH to two PULLs, two PUSH peers to one bound
+//! PULL, 10k messages each) delivered every message, split evenly on fan-out,
+//! so both kinds are implemented now.
 //!
 //! Duration-based kinds are TCP only, matching the orchestrator, which rejects
 //! multi-peer cells on non-TCP transports.
@@ -27,6 +28,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Result, bail};
 use clap::{Parser, ValueEnum};
+use futures_util::StreamExt;
 use zeromq::prelude::*;
 use zeromq::{PubSocket, PullSocket, PushSocket, RepSocket, ReqSocket, SubSocket, ZmqMessage};
 
@@ -188,16 +190,8 @@ async fn run(cli: Cli) -> Result<()> {
         "throughput" => run_throughput(role, ep, cli.messages, cli.warmup, &payload).await,
         "latency" => run_latency(role, ep, cli.messages, cli.warmup, &payload).await,
         "pubsub" => run_pubsub(role, ep, duration, &payload).await,
-        "fanout" => bail!(
-            "zmq.rs (zeromq 0.6) does not support fan-out in this harness: a bound \
-             PUSH socket does not round-robin to connecting PULL peers. Supported \
-             kinds: throughput, latency, pubsub."
-        ),
-        "fanin" => bail!(
-            "zmq.rs (zeromq 0.6) does not support fan-in in this harness: a bound \
-             PULL socket does not fair-queue across multiple connecting PUSH peers. \
-             Supported kinds: throughput, latency, pubsub."
-        ),
+        "fanout" => run_fanout(role, ep, duration, &payload).await,
+        "fanin" => run_fanin(role, ep, duration, &payload).await,
         other => bail!("zmq.rs: kind '{other}' not implemented"),
     }
 }
@@ -235,9 +229,28 @@ async fn run_throughput(
         }
         Role::Pub => {
             let mut push = PushSocket::new();
+            let mut events = push.monitor();
             push.connect(ep).await?;
             for _ in 0..(messages + warmup) {
                 push.send(payload.clone()).await?;
+            }
+            // 0.7 send only means the message is in the per-peer writer queue,
+            // not that it was written, and the crate has no linger or flush. Exiting
+            // here dropped the queue's tail: the IPC throughput cell hung with
+            // the PULL short of its count. Linger the way libzmq does by default
+            // instead: hold the socket until the PULL, which leaves only after
+            // counting every message, disconnects. 0.7 does not emit Disconnected
+            // to a PUSH monitor on a smoke-test host, so the wait is also capped by
+            // a watchdog under the orchestrator's 5 s producer grace. The writer
+            // queue is bounded, so its tail drains in far less than 3 s.
+            std::thread::spawn(|| {
+                std::thread::sleep(Duration::from_secs(3));
+                std::process::exit(0);
+            });
+            while let Some(event) = events.next().await {
+                if matches!(event, zeromq::SocketEvent::Disconnected(_)) {
+                    break;
+                }
             }
         }
     }
@@ -313,17 +326,35 @@ fn print_latency(rtts: &mut [u64]) {
 
 /// PUB binds and broadcasts forever (killed by the orchestrator). SUB connects,
 /// subscribes to everything, and counts for the window. TCP only.
+///
+/// The publish loop runs as a task on the runtime, yielding every
+/// `PUB_YIELD_EVERY` sends, rather than inline on the `block_on` thread. 0.7 made
+/// `PubSocket::send` a non-blocking push into a bounded queue (dropping when full,
+/// and a no-op with no subscribers), drained by an internal fan-out task that
+/// loops until the queue is empty. Fed from the `block_on` thread, which no
+/// executor lane accounts for, the queue never empties: the fan-out task holds
+/// a worker indefinitely and the subscriber writer and subscription reader
+/// tasks never run. With `io_threads=1` no subscriber received a single
+/// message and the PUB grew to ~1 GB; with 2 or 4 lanes one of two subscribers
+/// was still starved. Running the producer on the runtime puts it under the same
+/// lane budget as the engine's own tasks, which is what the budget means anyway.
 async fn run_pubsub(role: Role, ep: &str, duration: Duration, payload: &ZmqMessage) -> Result<()> {
     require_tcp("pubsub", ep)?;
     match role {
         Role::Pub => {
             let mut publisher = PubSocket::new();
             publisher.bind(ep).await?;
-            loop {
-                if publisher.send(payload.clone()).await.is_err() {
-                    break;
+            let payload = payload.clone();
+            spawn_join(async move {
+                let mut sent: u32 = 0;
+                while publisher.send(payload.clone()).await.is_ok() {
+                    sent = sent.wrapping_add(1);
+                    if sent.is_multiple_of(PUB_YIELD_EVERY) {
+                        yield_now().await;
+                    }
                 }
-            }
+            })
+            .await?;
         }
         Role::Sub => {
             let mut sub = SubSocket::new();
@@ -335,7 +366,98 @@ async fn run_pubsub(role: Role, ep: &str, duration: Duration, payload: &ZmqMessa
     Ok(())
 }
 
+// ── fan-out (1 PUSH -> N PULL) ───────────────────────────────────────────────
+
+/// PUSH binds and sends until the orchestrator kills it; each PULL connects and
+/// counts its own share over the window. TCP only.
+async fn run_fanout(role: Role, ep: &str, duration: Duration, payload: &ZmqMessage) -> Result<()> {
+    require_tcp("fanout", ep)?;
+    match role {
+        Role::Pub => {
+            let mut push = PushSocket::new();
+            push.bind(ep).await?;
+            // A bound PUSH with no connected peer fails the send instead of
+            // waiting for one, so retry (yielding, so the accept task can run)
+            // until the PULLs arrive. The orchestrator kills this process.
+            loop {
+                if push.send(payload.clone()).await.is_err() {
+                    yield_now().await;
+                }
+            }
+        }
+        Role::Sub => {
+            let mut pull = PullSocket::new();
+            pull.connect(ep).await?;
+            count_window(&mut pull, duration).await;
+        }
+    }
+    Ok(())
+}
+
+// ── fan-in (N PUSH -> 1 PULL) ────────────────────────────────────────────────
+
+/// PULL binds and counts everything the N connected PUSH peers deliver over the
+/// window; each PUSH sends until killed. TCP only.
+async fn run_fanin(role: Role, ep: &str, duration: Duration, payload: &ZmqMessage) -> Result<()> {
+    require_tcp("fanin", ep)?;
+    match role {
+        Role::Sub => {
+            let mut pull = PullSocket::new();
+            pull.bind(ep).await?;
+            count_window(&mut pull, duration).await;
+        }
+        Role::Pub => {
+            let mut push = PushSocket::new();
+            push.connect(ep).await?;
+            while push.send(payload.clone()).await.is_ok() {}
+        }
+    }
+    Ok(())
+}
+
 // ── shared helpers ──────────────────────────────────────────────────────────
+
+/// Sends between cooperative yields in the PUB loop. Swept on a dev host (not a
+/// bench host), 64 B, 2 subscribers, 1 lane, msgs/s per subscriber:
+/// N=1 0.42M/0.33M/0.23M (tokio/async-std/async-dispatcher), N=16 2.4M/2.2M/1.9M,
+/// N=64 3.2M/3.3M/3.1M, N=256 3.6M/3.5M/3.1M, N=1024 3.4M/3.5M/3.6M. 256 is the
+/// knee: below it the yields dominate, above it the curve is flat within noise.
+const PUB_YIELD_EVERY: u32 = 256;
+
+/// Run `fut` as a task on this binary's runtime and wait for it.
+#[cfg(feature = "tokio-rt")]
+async fn spawn_join<F: std::future::Future<Output = ()> + Send + 'static>(fut: F) -> Result<()> {
+    tokio::spawn(fut).await?;
+    Ok(())
+}
+
+#[cfg(feature = "async-std-rt")]
+async fn spawn_join<F: std::future::Future<Output = ()> + Send + 'static>(fut: F) -> Result<()> {
+    async_std::task::spawn(fut).await;
+    Ok(())
+}
+
+#[cfg(feature = "async-dispatcher-rt")]
+async fn spawn_join<F: std::future::Future<Output = ()> + Send + 'static>(fut: F) -> Result<()> {
+    async_dispatcher::spawn(fut).await;
+    Ok(())
+}
+
+/// Return Pending once, waking immediately, so the executor can run other tasks.
+/// Written by hand because tokio, async-std and async-dispatcher each have their
+/// own `yield_now` and this has to work on all three.
+fn yield_now() -> impl std::future::Future<Output = ()> {
+    let mut yielded = false;
+    std::future::poll_fn(move |cx| {
+        if yielded {
+            std::task::Poll::Ready(())
+        } else {
+            yielded = true;
+            cx.waker().wake_by_ref();
+            std::task::Poll::Pending
+        }
+    })
+}
 
 /// Count received messages over `duration`, starting the clock on the first
 /// message to skip the connect/accept ramp, then print `THROUGHPUT count secs`.

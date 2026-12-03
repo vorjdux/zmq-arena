@@ -40,7 +40,7 @@ target is the source of truth.
 
 | field | meaning |
 |-------|---------|
-| `engine` | the implementation being measured (libzmq, zmq.rs, omq, rzmq, celerity, monocoque). A binding reports the engine it binds, not itself: rust-zmq and tmq both report `libzmq` |
+| `engine` | the implementation being measured (libzmq, zmq.rs, omq, rzmq, celerity, monocoque, ...). A binding reports the engine it binds, not itself: rust-zmq, tmq and r0z all report `libzmq` |
 | `lib_version` | the engine's own version. Read it from the linked library where possible (libzmq: `zmq_version()`); a build script that parses Cargo.lock supplies it for pure-Rust crates, so it tracks the lockfile |
 | `binding_version` | for an FFI binding, the binding crate's version; `null` when native |
 | `lib_language` | the engine's implementation language (libzmq is C++; the pure-Rust engines are Rust) |
@@ -111,6 +111,12 @@ the same binary in different runtime modes.
 | `libzmq` | libzmq_cpp_target | libzmq | epoll | native threads | single variant |
 | `rust_zmq` | rust_zmq_target | libzmq | epoll | native threads | single variant |
 | `tmq` | tmq_target | libzmq | epoll | native threads + tokio | single variant |
+| `r0z` | r0z_target | libzmq | epoll | native threads, sync API | `--variant default` |
+| `r0z_tokio` | r0z_target | libzmq | epoll | native threads + tokio | `--variant tokio` |
+| `r0z_async_io` | r0z_target | libzmq | epoll | native threads + async-io | `--variant async_io` |
+| `r0z_compio` | r0z_target | libzmq | epoll | native threads + compio | `--variant compio` |
+| `pyzmq_pyzmq` | pyzmq_target | libzmq | epoll | native threads, Python | `--variant pyzmq` |
+| `pyzmq_pyomq` | pyzmq_target | omq | epoll | omq-owned threads, Python | `--variant pyomq` |
 | `zeromq_rs` | zeromq_rs_target | zmq.rs | epoll | tokio | default build |
 | `zeromq_rs_async_std` | zeromq_rs_target | zmq.rs | epoll | async-std | separate build, see below |
 | `zeromq_rs_async_dispatcher` | zeromq_rs_target | zmq.rs | epoll | async-dispatcher | separate build, see below |
@@ -121,8 +127,12 @@ the same binary in different runtime modes.
 | `monocoque` | monocoque_target | monocoque | io_uring (compio) | thread-per-core | default build |
 | `monocoque_tokio` | monocoque_target | monocoque | epoll (tokio) | thread-per-core | separate build, see below |
 | `monocoque_smol` | monocoque_target | monocoque | epoll (smol) | thread-per-core | separate build, see below |
-| `rzmq` | rzmq_target | rzmq | io_uring | tokio | stub, not benchmarked |
-| `celerity` | celerity_target | celerity | epoll | tokio | stub, not benchmarked |
+| `rzmq` | rzmq_target | rzmq | epoll | tokio | `--variant default` |
+| `rzmq_io_uring` | rzmq_target | rzmq | io_uring | tokio | `--variant io_uring` |
+| `celerity` | celerity_target | celerity | epoll | tokio | single variant; REQ/REP and PUB/SUB only |
+| `omq_rb` | omq_rb_target | omq.rb | epoll | Async fibres, one thread | single variant |
+| `netmq` | netmq_target | netmq | epoll | native threads | single variant |
+| `jeromq` | jeromq_target | jeromq | epoll | native threads | single variant |
 
 Every runtime an engine ships is its own variant. Where the runtime is a
 compile-time choice the wrapper is built once per runtime into its own target

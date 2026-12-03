@@ -1,7 +1,7 @@
 # zmq-arena dev workflow.
 #
 # Common flow on a dev host:
-#   make build      # control plane + every runnable variant (11 series)
+#   make build      # control plane + every runnable variant (25 series)
 #   make run        # run the matrix and render the archive into docs/
 #   make            # build + run + render in one go
 #
@@ -39,8 +39,8 @@ build: orchestrator images  ## build the control plane and every target image
 IMAGES = libzmq:libzmq_cpp_target monocoque:monocoque_target \
          zeromq_rs:zeromq_rs_target omq_tokio:omq_tokio_target \
          rzmq:rzmq_target celerity:celerity_target \
-         rust_zmq:rust_zmq_target tmq:tmq_target \
-         pyzmq:pyzmq_target omq_rb:omq_rb_target omq_cr:omq_cr_target \
+         rust_zmq:rust_zmq_target tmq:tmq_target r0z:r0z_target \
+         pyzmq:pyzmq_target omq_rb:omq_rb_target \
          netmq:netmq_target jeromq:jeromq_target \
          zmq_rs:zmq_rs_target
 

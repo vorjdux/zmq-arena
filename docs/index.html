@@ -471,7 +471,7 @@ async function load(){
      language:r.language,impl:r.impl, family:(REGMETA[r.variant]||{}).family||r.engine});
   VARIANTS=[...new Set(RECORDS.map(r=>r.variant))].sort(varSort);
   // Restored from the last visit and shared with every other page, rather than
-  // defaulting to all twenty every time.
+  // defaulting to every series every time.
   selected=ArenaFilter.load(VARIANTS, VARMETA);
 
   if(isSample){ const b=el("sampleBanner"); b.classList.remove("hidden");
@@ -543,7 +543,7 @@ function buildFacets(){
   });
 }
 
-// Chips grouped by engine. Twenty flat chips is a wall; seven labelled families
+// Chips grouped by engine. Two dozen flat chips is a wall; a handful of labelled families
 // is a legend you can scan.
 function buildChips(){
   const box=el("chips"); box.innerHTML="";

@@ -45,7 +45,7 @@
   color:var(--muted); font-size:11.5px; padding:3px 10px; cursor:pointer; }
 .freset:hover { color:var(--fg); border-color:var(--accent); }
 
-/* Chips: the per-library escape hatch, collapsed by default so twenty entries
+/* Chips: the per-library escape hatch, collapsed by default so two dozen entries
    are not the first thing on the page. */
 .chipgroup { display:flex; align-items:center; gap:6px; flex-wrap:wrap; width:100%; }
 .chipgroup .gname { font-size:10px; text-transform:uppercase; letter-spacing:.7px;

@@ -30,12 +30,18 @@ async-dispatcher-rt = ["zeromq/async-dispatcher-runtime", "dep:async-dispatcher"
 
 [dependencies]
 anyhow = "1"
+# StreamExt::next, to read the socket monitor. Already in the graph via zeromq.
+futures-util = { version = "0.3", default-features = false }
 clap = { version = "4", features = ["derive", "env"] }
 # zmq.rs, the canonical pure-Rust ZeroMQ. Verified crate identity from the
-# omq comparison harness: `zeromq = "0.6"`. default-features is off so the
+# omq comparison harness (then `zeromq = "0.6"`). 0.7 keeps the three runtime
+# feature names; it adds adaptive receive-buffer sizing on by default
+# (`SocketOptions::read_buffer`, 128 B growing to 64 KiB). Left at the defaults
+# because the engine's own libzmq comparison bench (benches/compare_libzmq.rs)
+# runs with default options. default-features is off so the
 # runtime comes from this crate's feature above rather than being pinned to
 # tokio; the transports are requested explicitly.
-zeromq = { version = "0.6", default-features = false, features = ["ipc-transport", "tcp-transport"] }
+zeromq = { version = "0.7.0", default-features = false, features = ["ipc-transport", "tcp-transport"] }
 # Drivers, one per runtime feature. zmq.rs's accept/connect background tasks need
 # a real reactor, so the tokio build uses a multi-thread runtime (a
 # current-thread runtime would starve those tasks while the send/recv loop holds
