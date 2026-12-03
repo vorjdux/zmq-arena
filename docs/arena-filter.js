@@ -1,12 +1,12 @@
 // Shared library filter, used by every page that charts or tables variants.
 //
-// There are twenty series across seven languages, and the job of this bar is to
-// get a reader down to the handful they can actually compare. It replaced three
-// overlapping mechanisms -- facet pills, preset buttons and per-library chips --
-// that each edited the same selection from a different direction, filled five
-// rows before any data, and never showed what was active. A filter left on from
-// an earlier visit was invisible, so libraries looked missing when they were
-// only hidden.
+// There are a couple of dozen series across several languages, and the job of
+// this bar is to get a reader down to the handful they can actually compare. It
+// replaced three overlapping mechanisms -- facet pills, preset buttons and
+// per-library chips -- that each edited the same selection from a different
+// direction, filled five rows before any data, and never showed what was
+// active. A filter left on from an earlier visit was invisible, so libraries
+// looked missing when they were only hidden.
 //
 // One mechanism now. Each facet is a menu of values, a value is either included
 // or not, and the selection is the intersection across facets. The state is

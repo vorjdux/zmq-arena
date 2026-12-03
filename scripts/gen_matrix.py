@@ -15,8 +15,9 @@ to multiplex many peers on a bound socket should not be scored on fan-out.
 A variant is an engine plus a runtime, and every runtime an engine ships gets
 its own variant: monocoque builds on compio/tokio/smol, zmq.rs on
 tokio/async-std/async-dispatcher, omq runs current-thread, multi-thread and its
-synchronous blocking API. Benchmarking only some of an engine's runtimes would
-mean picking which of its configurations is allowed to represent it.
+synchronous blocking API, r0z its sync API and async on tokio/async-io/compio.
+Benchmarking only some of an engine's runtimes would mean picking which of its
+configurations is allowed to represent it.
 
 The tiers split by PATTERN, never by library. Every implementation runs every
 cell in both tiers that it is capable of running, and the only thing that ever
