@@ -153,8 +153,11 @@ def main():
                 return 1
 
     # An entry the matrix can never produce is dead weight: it cannot appear in a
-    # chart, and it keeps a name alive after the engine is gone. Report it.
-    unused = sorted(known - matrix_variant_keys())
+    # chart, and it keeps a name alive after the engine is gone. Report it. A
+    # retired entry is exempt: it stays only so archived runs that measured it
+    # still render a name, so it is expected not to be produced.
+    retired = {v["key"] for v in data["variants"] if v.get("retired")}
+    unused = sorted(known - matrix_variant_keys() - retired)
     print(f"variants.json: {len(data['variants'])} entries, "
           f"all {len(matrix_variant_keys())} matrix variants covered")
     if unused:

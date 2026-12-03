@@ -25,9 +25,11 @@ path = "src/main.rs"
 anyhow = "1"
 bytes = "1"
 clap = { version = "4", features = ["derive", "env"] }
-# Verified on crates.io: omq-tokio 0.21.3 (ISC), the tokio backend for omq,
-# built on the omq-proto sans-IO core.
-omq-tokio = "0.21.4"
+# Verified on crates.io: omq-tokio 0.40.3 (ISC), the tokio backend for omq,
+# built on the omq-proto sans-IO core (0.42.6 at this pin). 0.21 -> 0.40 changed
+# no API this wrapper calls; Options defaults the wrapper relies on (HWM 1000
+# both ways, kernel buffer sizes unset) are unchanged; see bench_opts.
+omq-tokio = "0.40.3"
 # The wrapper builds the runtime itself (current-thread for the default variant,
 # multi-thread for the multi_thread variant), so it needs both flavors plus the
 # time and io drivers enable_all turns on.

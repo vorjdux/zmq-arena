@@ -74,7 +74,7 @@ def context(z, knobs):
             # Set before any socket exists, or libzmq ignores it.
             ctx.set(z.IO_THREADS, int(io_threads))
         else:
-            # pyomq 0.20.1 exposes no IO_THREADS, so the arena's one-lane rule
+            # pyomq 0.30.4 (as 0.20.1 before it) exposes no IO_THREADS, so the arena's one-lane rule
             # cannot be applied to it. Say so on stderr rather than silently
             # letting one engine size its own IO pool while the others are
             # pinned: that is the asymmetry the rule exists to prevent.

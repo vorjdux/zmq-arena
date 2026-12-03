@@ -6,7 +6,7 @@
 FROM ubuntu:24.04
 
 ARG PYZMQ_VERSION=27.2.0
-ARG PYOMQ_VERSION=0.20.1
+ARG PYOMQ_VERSION=0.30.4
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
       python3 python3-pip ca-certificates \

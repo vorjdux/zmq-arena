@@ -12,7 +12,7 @@
 # its own filesystem, so only self-consistency is required for correctness.
 FROM ruby:3.3-slim AS build
 
-ARG OMQ_VERSION=0.28.10
+ARG OMQ_VERSION=0.30.2
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
       build-essential libssl-dev pkg-config ca-certificates \

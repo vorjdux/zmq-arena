@@ -26,6 +26,14 @@ use omq_tokio::{Endpoint, Message, Options, Socket, SocketType};
 /// (`omq-tokio/src/bin/bench_peer_tokio.rs`) so the arena configures the engine
 /// the way its maintainer benchmarks it.
 ///
+/// Re-checked against omq-tokio 0.40.3, where the peer's options come from
+/// `bench_common::env_options`: with no `OMQ_BENCH_*` environment set it is
+/// still `Options::default()` plus the same >= 2 MiB buffer widening below.
+/// HWM (1000 each way) and kernel buffer sizes (unset) did not move between
+/// 0.21 and 0.40. `recv_spin`, new since 0.21, defaults to 0 and the blocking
+/// peer leaves it at 0 unless `OMQ_BENCH_RECV_SPIN_US` is set, so the arena
+/// leaves it at the default too.
+///
 /// That peer runs the defaults at every size the arena sweeps: it only widens
 /// the socket buffers past a 2 MiB payload, far above this matrix's 16 KiB
 /// ceiling. So this is deliberately a no-op today, kept because it is the
@@ -48,7 +56,9 @@ pub(crate) fn bench_opts(payload_bytes: usize) -> Options {
 /// already the default. The publisher therefore dropped on a full subscriber
 /// slot and the pub/sub cell measured a lossy publisher rather than the
 /// backpressured one omq's own peer benchmarks. `xpub_nodrop` is what that peer
-/// sets, so it is what the arena sets.
+/// sets (still true in 0.40.3, `bench_peer_tokio/pubsub.rs`), so it is what the
+/// arena sets. It matters more after 0.39.2: without it PUB now drops only at
+/// `send_hwm` like libzmq rather than at 512 KiB queued, but it still drops.
 pub(crate) fn sender_opts(payload_bytes: usize) -> Options {
     let mut o = bench_opts(payload_bytes);
     o.xpub_nodrop = true;
@@ -66,7 +76,8 @@ pub(crate) fn sender_opts(payload_bytes: usize) -> Options {
 // reproduce on the current 4-core cpuset: a 2-consumer fan-out here reports
 // ~10.2 M msgs/s to each consumer, within a rounding error of each other. Two
 // things changed at once (the cpuset widened and the engine moved 0.14 -> 0.21),
-// so this is an observation, not an attribution.
+// so this is an observation, not an attribution. Not re-measured after the
+// 0.21 -> 0.40.3 bump.
 //
 // Either way the arena no longer scores omq on fan-out: the extended tier that
 // runs the fan patterns is monocoque against the libzmq reference only. The code
